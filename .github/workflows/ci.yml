@@ -1,0 +1,28 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  readme-score:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Score both READMEs, fail under 85
+        run: |
+          for f in README.md README.zh-CN.md; do
+            python3 scripts/readme_audit.py "$f" --repo-dir .
+            score=$(python3 scripts/readme_audit.py "$f" --repo-dir . --json | python3 -c 'import json,sys;print(json.load(sys.stdin)["score"])')
+            test "$score" -ge 85 || { echo "$f scored $score, needs 85"; exit 1; }
+          done
+      - name: Scaffold smoke test
+        run: |
+          for a in library cli app agent list learning; do
+            python3 scripts/readme_scaffold.py --archetype "$a" --name demo --lang zh > /tmp/s.md
+            grep -q '\[FILL' /tmp/s.md
+          done
